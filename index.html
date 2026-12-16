@@ -1,0 +1,219 @@
+# Ferraillage-Pro
+Professional Android rebar drawing and calculation application
+
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ferraillage Pro</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#f4f6f8;font-family:Arial}
+header{padding:16px;text-align:center;background:#1b303e;border-bottom:3px solid #d69b39}
+header h2{margin:0;color:#ffc45e}
+main{max-width:850px;margin:auto;padding:12px}
+.panel{background:#1b2a35;border:1px solid #435664;border-radius:12px;padding:13px;margin-bottom:12px}
+h3{font-size:17px;margin:0 0 12px;color:#ffc45e}
+label{display:block;margin:10px 0 5px;color:#cbd6dd;font-size:14px}
+input,select,button{width:100%;padding:11px;border-radius:8px;border:1px solid #526776;background:#293d4b;color:white;font-size:16px}
+button{background:#a96f20;border:0;font-weight:bold}
+button.secondary{background:#344c5d}
+button.danger{background:#873e38}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.barrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:9px;background:#263946;border-radius:8px;margin:8px 0}
+#drawing{width:100%;height:260px;background:#fff;border-radius:8px;display:block}
+#saved article{padding:10px;background:#263946;border-radius:8px;margin-top:8px}
+#saved article button{margin-top:7px}
+.result{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.result div{background:#293d4b;padding:12px;border-radius:8px}
+.result strong{display:block;color:#ffc45e;font-size:19px;margin-top:5px}
+.note{font-size:12px;color:#bdc8cf;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+<h2>Ferraillage Pro</h2>
+<div>دفتر رسم وحساب حديد التسليح</div>
+</header>
+<main>
+
+<section class="panel">
+<h3>1 ـ معلومات الشكل والعنصر</h3>
+<div class="grid">
+<div><label>رقم الشكل</label><input id="code" value="A8" placeholder="A8"></div>
+<div><label>نوع العنصر</label>
+<select id="kind">
+<option>Poutre</option><option>Chaînage</option>
+<option>Longrine</option><option>Poteau</option>
+<option>Semelle</option><option>Autre</option>
+</select></div>
+<div><label>عرض المقطع (cm)</label><input id="width" type="number" value="20"></div>
+<div><label>ارتفاع المقطع (cm)</label><input id="height" type="number" value="30"></div>
+<div><label>طول العنصر (m)</label><input id="beamLength" type="number" step="0.01" value="3.65"></div>
+<div><label>عدد العناصر المتشابهة</label><input id="quantity" type="number" min="1" value="1"></div>
+</div>
+</section>
+
+<section class="panel">
+<h3>2 ـ القضبان كما في الدفتر</h3>
+<div class="barrow">
+<div><label>القضبان العلوية: العدد</label><input id="topCount" type="number" value="2" min="0"></div>
+<div><label>القطر العلوي (mm)</label><select id="topDia"></select></div>
+</div>
+<div class="barrow">
+<div><label>القضبان السفلية: العدد</label><input id="bottomCount" type="number" value="2" min="0"></div>
+<div><label>القطر السفلي (mm)</label><select id="bottomDia"></select></div>
+</div>
+<div class="grid">
+<div><label>امتداد الطرف الأيسر (cm)</label><input id="leftEnd" type="number" value="30"></div>
+<div><label>امتداد الطرف الأيمن (cm)</label><input id="rightEnd" type="number" value="20"></div>
+</div>
+<label>ملاحظات أو تفاصيل إضافية</label>
+<input id="notes" placeholder="مثال: ثنية، خطاف، تراكب...">
+</section>
+
+<section class="panel">
+<h3>3 ـ الرسم الطولي للمقطع والقضبان</h3>
+<canvas id="drawing"></canvas>
+<p class="note">الرسم تخطيطي لتوضيح ترتيب القضبان والأطراف، وليس مقياساً تنفيذياً. أدخل القياسات كما هي في المخطط أو الدفتر.</p>
+</section>
+
+<section class="panel">
+<h3>4 ـ معاينة الكتابة والحساب</h3>
+<div class="result">
+<div>طول العنصر<strong id="outLength">3.65 m</strong></div>
+<div>عدد العناصر<strong id="outQty">1</strong></div>
+<div>القضبان العلوية<strong id="outTop">2T12</strong></div>
+<div>القضبان السفلية<strong id="outBottom">2T14</strong></div>
+<div>وزن القضبان العلوية<strong id="outTopWeight">0 kg</strong></div>
+<div>وزن القضبان السفلية<strong id="outBottomWeight">0 kg</strong></div>
+</div>
+<p class="note" id="totalWeight">الوزن الإجمالي النظري: 0 kg</p>
+</section>
+
+<section class="panel">
+<h3>5 ـ حفظ الشكل في دفتر الأشكال</h3>
+<button onclick="saveShape()">حفظ الشكل</button>
+<div id="message" class="note"></div>
+<div id="saved"></div>
+</section>
+
+</main>
+<script>
+const $=id=>document.getElementById(id);
+[ 'topDia','bottomDia' ].forEach(id=>{
+[6,8,10,12,14,16,18,20].forEach(d=>{
+let o=document.createElement('option');o.value=d;o.textContent='T'+d;
+$(id).appendChild(o);
+});
+});
+$('topDia').value='12';$('bottomDia').value='14';
+
+const canvas=$('drawing'),ctx=canvas.getContext('2d');
+function draw(){
+const w=canvas.clientWidth,h=canvas.clientHeight;
+canvas.width=w*devicePixelRatio;canvas.height=h*devicePixelRatio;
+ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+const x=30,y=70,len=w-60,beamH=95;
+ctx.strokeStyle='#333';ctx.lineWidth=2;
+ctx.strokeRect(x,y,len,beamH);
+ctx.font='13px Arial';ctx.fillStyle='#222';ctx.textAlign='center';
+const topN=Math.max(0,Math.min(12,Number($('topCount').value)||0));
+const botN=Math.max(0,Math.min(12,Number($('bottomCount').value)||0));
+const topD=Number($('topDia').value),botD=Number($('bottomDia').value);
+ctx.strokeStyle='#1678a8';ctx.lineWidth=3;
+for(let i=0;i<topN;i++){
+let yy=y+17+i*5;
+ctx.beginPath();ctx.moveTo(x+8,yy);ctx.lineTo(x+len-8,yy);ctx.stroke();
+}
+ctx.strokeStyle='#b56a24';
+for(let i=0;i<botN;i++){
+let yy=y+beamH-17-i*5;
+ctx.beginPath();ctx.moveTo(x+8,yy);ctx.lineTo(x+len-8,yy);ctx.stroke();
+}
+ctx.fillStyle='#222';
+ctx.fillText(topN+'T'+topD,x+len/2,y+43);
+ctx.fillText(botN+'T'+botD,x+len/2,y+beamH-30);
+ctx.fillText('Ø / العدد',x+len/2,22);
+ctx.fillText($('code').value||'—',x+len/2,h-12);
+ctx.textAlign='left';
+ctx.fillText($('leftEnd').value+' cm',x,y+beamH+22);
+ctx.textAlign='right';
+ctx.fillText($('rightEnd').value+' cm',x+len,y+beamH+22);
+}
+function calc(){
+let L=Math.max(0,Number($('beamLength').value)||0);
+let q=Math.max(1,Number($('quantity').value)||1);
+let tn=Math.max(0,Number($('topCount').value)||0);
+let bn=Math.max(0,Number($('bottomCount').value)||0);
+let td=Number($('topDia').value),bd=Number($('bottomDia').value);
+let tw=tn*L*td*td/162*q;
+let bw=bn*L*bd*bd/162*q;
+$('outLength').textContent=L.toFixed(2)+' m';
+$('outQty').textContent=q;
+$('outTop').textContent=tn+'T'+td;
+$('outBottom').textContent=bn+'T'+bd;
+$('outTopWeight').textContent=tw.toFixed(2)+' kg';
+$('outBottomWeight').textContent=bw.toFixed(2)+' kg';
+$('totalWeight').textContent='الوزن الإجمالي النظري: '+(tw+bw).toFixed(2)+' kg';
+draw();
+}
+const fields=['code','kind','width','height','beamLength','quantity','topCount','topDia','bottomCount','bottomDia','leftEnd','rightEnd','notes'];
+fields.forEach(id=>$(id).addEventListener('input',calc));
+fields.forEach(id=>$(id).addEventListener('change',calc));
+
+function getData(){
+let data={};
+fields.forEach(id=>data[id]=$(id).value);
+return data;
+}
+function setData(data){
+fields.forEach(id=>$(id).value=data[id]??'');
+calc();
+}
+function getSaved(){
+try{return JSON.parse(localStorage.getItem('ferraillage_book')||'[]')}
+catch(e){return []}
+}
+function saveShape(){
+let data=getData();
+if(!data.code.trim()){alert('اكتب رقم الشكل مثل A8');return}
+let list=getSaved();
+let index=list.findIndex(x=>x.code.toLowerCase()===data.code.toLowerCase());
+if(index>=0){
+if(!confirm('هذا الرقم موجود. هل تريد استبدال الشكل القديم؟'))return;
+list[index]=data;
+}else list.push(data);
+try{
+localStorage.setItem('ferraillage_book',JSON.stringify(list));
+$('message').textContent='تم حفظ الشكل '+data.code+' بنجاح.';
+showSaved();
+}catch(e){alert('تعذر الحفظ في مساحة المتصفح.')}
+}
+function showSaved(){
+let box=$('saved');box.innerHTML='';
+getSaved().forEach(item=>{
+let div=document.createElement('article');
+let title=document.createElement('strong');
+title.textContent=item.code+' — '+item.kind+' — '+item.width+'×'+item.height+' cm';
+let load=document.createElement('button');load.textContent='فتح الشكل';
+load.className='secondary';load.onclick=()=>setData(item);
+let del=document.createElement('button');del.textContent='حذف';
+del.className='danger';del.style.marginTop='6px';
+del.onclick=()=>{
+if(confirm('حذف الشكل '+item.code+'؟')){
+localStorage.setItem('ferraillage_book',JSON.stringify(getSaved().filter(x=>x.code!==item.code)));
+showSaved();
+}
+};
+div.append(title,load,del);box.appendChild(div);
+});
+}
+calc();showSaved();
+</script>
+</body>
+</html>
